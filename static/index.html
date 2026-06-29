@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>战役生成器</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif;
+  background: #f5f4f0; color: #2c2c2a; line-height: 1.6;
+}
+
+.container { max-width: 860px; margin: 0 auto; padding: 24px 16px; }
+
+header {
+  text-align: center; padding: 32px 0 24px;
+  border-bottom: 1px solid #d3d1c7; margin-bottom: 24px;
+}
+header h1 { font-size: 24px; font-weight: 500; color: #26215c; }
+header p { font-size: 14px; color: #888780; margin-top: 6px; }
+
+.card {
+  background: #fff; border: 1px solid #d3d1c7; border-radius: 12px;
+  padding: 24px; margin-bottom: 16px;
+}
+.card h2 { font-size: 16px; font-weight: 500; margin-bottom: 12px; color: #3c3489; }
+.card h3 { font-size: 14px; font-weight: 500; margin: 16px 0 8px; color: #444441; }
+
+label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; color: #5f5e5a; }
+textarea, input[type="text"] {
+  width: 100%; padding: 10px 12px; border: 1px solid #d3d1c7; border-radius: 8px;
+  font-size: 14px; font-family: inherit; resize: vertical; background: #fafaf8;
+}
+textarea:focus, input:focus { outline: none; border-color: #534ab7; box-shadow: 0 0 0 3px rgba(83,74,183,0.1); }
+
+.btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 10px 20px; border: 1px solid #d3d1c7; border-radius: 8px;
+  font-size: 14px; font-weight: 500; cursor: pointer; background: #fff;
+  color: #2c2c2a; transition: all 0.15s;
+}
+.btn:hover { background: #eeedfe; border-color: #534ab7; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: #534ab7; color: #fff; border-color: #534ab7; }
+.btn-primary:hover { background: #3c3489; }
+.btn-danger { color: #a32d2d; border-color: #f09595; }
+.btn-group { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+
+/* dialog */
+.chat-log { max-height: 500px; overflow-y: auto; margin-bottom: 16px; }
+.msg { margin-bottom: 12px; padding: 10px 14px; border-radius: 10px; max-width: 90%; font-size: 14px; }
+.msg.system {
+  background: #eeedfe; color: #3c3489; border: 1px solid #cecbf6;
+  margin-right: auto;
+}
+.msg.user {
+  background: #e6f1fb; color: #0c447c; border: 1px solid #b5d4f4;
+  margin-left: auto; text-align: left;
+}
+.msg .role { font-size: 11px; font-weight: 500; margin-bottom: 4px; opacity: 0.7; }
+.msg.info {
+  background: #f1efe8; color: #5f5e5a; border: 1px solid #d3d1c7;
+  margin-right: auto; font-size: 13px;
+}
+
+.summary-bar {
+  padding: 8px 14px; background: #fafae8; border: 1px solid #e0d89f;
+  border-radius: 8px; font-size: 13px; color: #633806; margin-bottom: 12px;
+}
+
+.input-row { display: flex; gap: 8px; }
+.input-row textarea { flex: 1; }
+.input-row .btn { flex-shrink: 0; align-self: flex-end; }
+
+/* result tabs */
+.result-tabs { display: flex; gap: 0; margin-bottom: 16px; border-bottom: 1px solid #d3d1c7; }
+.result-tab {
+  padding: 8px 16px; font-size: 14px; font-weight: 500; cursor: pointer;
+  border: none; background: none; color: #888780;
+}
+.result-tab.active { color: #534ab7; border-bottom: 2px solid #534ab7; }
+.result-panel { display: none; }
+.result-panel.active { display: block; }
+
+table {
+  width: 100%; border-collapse: collapse; font-size: 13px;
+}
+th, td {
+  text-align: left; padding: 8px 12px;
+  border-bottom: 1px solid #d3d1c7;
+}
+th { font-weight: 500; color: #5f5e5a; background: #fafaf8; }
+
+/* narrative */
+.narrative-title {
+  font-size: 20px; font-weight: 600; color: #26215c;
+  margin-bottom: 4px; line-height: 1.4;
+}
+.narrative-meta {
+  font-size: 12px; color: #888780; margin-bottom: 20px;
+  padding-bottom: 12px; border-bottom: 1px solid #e8e6df;
+}
+.narrative-section {
+  margin-bottom: 28px; padding-bottom: 20px;
+  border-bottom: 1px dashed #e0ded7;
+}
+.narrative-section:last-child { border-bottom: none; }
+.narrative-section h3 {
+  font-size: 16px; font-weight: 600; color: #3c3489;
+  margin-bottom: 10px; margin-top: 0;
+}
+.narrative-section .section-text {
+  font-size: 14px; line-height: 1.9; white-space: pre-wrap;
+  color: #2c2c2a;
+}
+.narrative-section .section-actions {
+  margin-top: 10px; display: flex; gap: 8px;
+}
+.narrative-section .section-actions button {
+  font-size: 12px; padding: 4px 10px; border: 1px solid #d3d1c7;
+  border-radius: 6px; background: #fafaf8; cursor: pointer; color: #5f5e5a;
+}
+.narrative-section .section-actions button:hover {
+  border-color: #534ab7; color: #534ab7;
+}
+
+.narrative-assessment {
+  background: #fafaf8; border-left: 3px solid #534ab7;
+  padding: 16px 20px; border-radius: 0 8px 8px 0;
+  margin-top: 24px;
+}
+.narrative-assessment h3 {
+  font-size: 14px; font-weight: 600; color: #534ab7;
+  margin-bottom: 8px;
+}
+.narrative-assessment .assessment-text {
+  font-size: 14px; line-height: 1.9; white-space: pre-wrap;
+}
+
+.expand-result {
+  margin-top: 12px; padding: 12px 16px;
+  background: #f5f4fe; border: 1px solid #cecbf6;
+  border-radius: 8px; font-size: 14px; line-height: 1.9; white-space: pre-wrap;
+}
+
+.phase-tag {
+  display: inline-block; padding: 2px 10px; border-radius: 4px;
+  font-size: 12px; font-weight: 500; margin-right: 8px;
+  background: #eeedfe; color: #534ab7;
+}
+
+/* timeline in structured */
+.timeline-day {
+  background: #fafaf8; border: 1px solid #e8e6df; border-radius: 8px;
+  padding: 12px 16px; margin-bottom: 10px;
+}
+.timeline-day-header {
+  font-size: 14px; font-weight: 600; color: #3c3489; margin-bottom: 6px;
+}
+.timeline-day-summary {
+  font-size: 13px; color: #5f5e5a; margin-bottom: 8px;
+}
+.engagement-item {
+  font-size: 13px; padding: 6px 10px; margin: 4px 0;
+  background: #fff; border-left: 3px solid #d3d1c7; border-radius: 0 4px 4px 0;
+}
+.engagement-item .eng-name { font-weight: 500; color: #444441; }
+.engagement-item .eng-meta { font-size: 12px; color: #888780; }
+
+.validation-issues {
+  background: #fcebeb; border: 1px solid #f09595;
+  border-radius: 8px; padding: 16px; margin-bottom: 12px;
+}
+.validation-issues h3 { color: #a32d2d; margin-top: 0; }
+.validation-issues li { margin: 8px 0; color: #791f1f; font-size: 13px; }
+.validation-passed {
+  background: #eaf3de; border: 1px solid #97c459;
+  border-radius: 8px; padding: 16px; margin-bottom: 12px;
+}
+.validation-passed h3 { color: #3b6d11; margin-top: 0; }
+
+.research-item {
+  padding: 8px 12px; margin-bottom: 6px;
+  background: #fafaf8; border: 1px solid #d3d1c7;
+  border-radius: 8px; font-size: 13px;
+}
+.research-item a { color: #534ab7; text-decoration: none; font-weight: 500; }
+.research-item .snippet { color: #5f5e5a; margin-top: 4px; }
+
+.spinner {
+  display: inline-block; width: 14px; height: 14px;
+  border: 2px solid #d3d1c7; border-top-color: #534ab7;
+  border-radius: 50%; animation: spin 0.8s linear infinite;
+  margin-right: 6px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* progress */
+.gen-progress {
+  background: #fafaf8; border: 1px solid #d3d1c7; border-radius: 8px;
+  padding: 16px 20px; margin-bottom: 16px;
+}
+.gen-progress-step {
+  display: flex; align-items: center; gap: 8px;
+  font-size: 13px; color: #888780; margin: 6px 0;
+}
+.gen-progress-step.active { color: #534ab7; font-weight: 500; }
+.gen-progress-step.done { color: #3b6d11; }
+.gen-progress-step .dot {
+  width: 8px; height: 8px; border-radius: 50%; background: #d3d1c7;
+  flex-shrink: 0;
+}
+.gen-progress-step.active .dot { background: #534ab7; animation: pulse 1.2s infinite; }
+.gen-progress-step.done .dot { background: #3b6d11; }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+.welcome-steps {
+  background: #fafaf8; border: 1px solid #d3d1c7; border-radius: 8px;
+  padding: 16px 20px; margin-bottom: 16px;
+}
+.welcome-steps li { font-size: 13px; color: #5f5e5a; margin: 4px 0; margin-left: 20px; }
+
+.quick-validate { text-align: center; margin: 12px 0; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <h1>战役生成器</h1>
+  <p>基于 LLM 的架空历史战役创作工具 — 考据扎实、逻辑自洽</p>
+</header>
+
+<div id="app">
+  <div class="card">
+    <h2>开始创作新战役</h2>
+    <div class="welcome-steps">
+      <p style="font-size:13px;color:#5f5e5a;margin-bottom:8px;">流程概览：</p>
+      <ol>
+        <li>描述你的初始设定，系统会逐项提问完善背景</li>
+        <li>系统自动联网检索相关历史资料</li>
+        <li>设定战役结果，系统验证合理性</li>
+        <li>生成结构化档案 + 详尽战役纪事（逐日推进、子战斗详写）</li>
+      </ol>
+    </div>
+    <label for="initial-input">请描述你的战役初始设定（越简略越好，系统会逐步引导）：</label>
+    <textarea id="initial-input" rows="4" placeholder="例：宋朝科技水平的两个国家，北方平原，双方各约五万兵力……"></textarea>
+    <div class="btn-group">
+      <button class="btn btn-primary" id="btn-start" onclick="startCampaign()">开始创作</button>
+    </div>
+  </div>
+
+  <div id="stage" style="display:none;">
+
+    <div class="card" id="question-card">
+      <h2>引导提问</h2>
+      <div id="chat-log" class="chat-log"></div>
+      <div id="summary-bar" class="summary-bar" style="display:none;"></div>
+      <div id="question-area">
+        <div class="input-row">
+          <textarea id="answer-input" rows="2" placeholder="输入你的回答…" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();submitAnswer();}"></textarea>
+          <button class="btn btn-primary" id="btn-answer" onclick="submitAnswer()">回答</button>
+        </div>
+      </div>
+      <div id="research-area" style="display:none;">
+        <p style="font-size:13px;color:#5f5e5a;margin-bottom:8px;">提问已完成！现在可以触发联网调研，系统将为你搜索历史参考资料。</p>
+        <button class="btn btn-primary" id="btn-research" onclick="doResearch()">启动联网调研</button>
+      </div>
+    </div>
+
+    <div class="card" id="research-card" style="display:none;">
+      <h2>调研结果</h2>
+      <div id="research-results"></div>
+      <button class="btn" onclick="goToValidation()" style="margin-top:12px;">下一步：设定战役结果</button>
+    </div>
+
+    <div class="card" id="validation-card" style="display:none;">
+      <h2>设定战役结果</h2>
+      <label for="outcome-input">你期望这场战役的结果是什么？</label>
+      <textarea id="outcome-input" rows="3" placeholder="例：甲方获胜，决定性转折是乙方补给线被截断……"></textarea>
+      <button class="btn btn-primary" id="btn-validate" onclick="doValidate()" style="margin-top:8px;">验证合理性</button>
+      <div id="validation-result"></div>
+      <div id="fix-area" style="display:none;">
+        <label for="fix-input">请补充细节使结果更合理：</label>
+        <textarea id="fix-input" rows="3" placeholder="例：甲方虽然兵力不足，但利用了地形优势，在山谷设伏……"></textarea>
+        <button class="btn btn-primary" id="btn-fix" onclick="doFix()" style="margin-top:8px;">重新验证</button>
+        <button class="btn btn-danger" id="btn-force" onclick="doForceGenerate()" style="margin-top:8px;">忽略警告，直接生成</button>
+      </div>
+    </div>
+
+    <div class="card" id="generate-card" style="display:none;">
+      <h2>生成结果</h2>
+      <p style="font-size:13px;color:#5f5e5a;margin-bottom:12px;">
+        生成将分为多个步骤：结构化档案 → 叙述大纲 → 逐章节详写 → 史家评述。
+        由于需要多次调用 LLM，整个过程可能需要几分钟，请耐心等待。
+      </p>
+      <button class="btn btn-primary" id="btn-generate" onclick="doGenerate()">生成战役</button>
+
+      <div id="gen-progress" class="gen-progress" style="display:none;">
+        <div class="gen-progress-step" id="step-1"><span class="dot"></span> 生成结构化战役档案</div>
+        <div class="gen-progress-step" id="step-2"><span class="dot"></span> 规划叙述大纲</div>
+        <div class="gen-progress-step" id="step-3"><span class="dot"></span> 逐章节生成战役纪事</div>
+        <div class="gen-progress-step" id="step-4"><span class="dot"></span> 撰写史家评述</div>
+      </div>
+
+      <div id="output-area" style="display:none;">
+        <div class="result-tabs">
+          <button class="result-tab active" onclick="switchTab('tab-structured',this)">结构化档案</button>
+          <button class="result-tab" onclick="switchTab('tab-narrative',this)">战役纪事</button>
+        </div>
+        <div id="tab-structured" class="result-panel active">
+          <div id="structured-output"></div>
+        </div>
+        <div id="tab-narrative" class="result-panel">
+          <div id="narrative-output"></div>
+          <div class="btn-group" style="margin-top:16px;">
+            <button class="btn" onclick="downloadNarrative()">下载全文 (TXT)</button>
+            <button class="btn" onclick="downloadJSON()">下载档案 (JSON)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
